@@ -1,0 +1,69 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String    @id @default(uuid()) // this is a unique identifier for the user and is generated automatically with the uuid function
+  createdAt DateTime  @default(now())
+  username  String    @unique
+  password  String
+  products  Product[] // this means the User is able to have multiple products, and the product model has a field called belongsToId which is a foreign key to the User model
+}
+
+enum UPDATE_STATUS {
+  IN_PROGRESS
+  SHIPPED
+  DEPRECATED
+}
+
+model Product {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+
+  name        String   @db.VarChar(255) // this is a field that is limited to 255 characters
+  belongsToId String
+  belongTo    User     @relation(fields: [belongsToId], references: [id]) //this is to set up a relationship between the User and Product model, so that by accessing the belongTo field on the Product model, you can get the User that the product belongs to
+  updates     Update[] // this is a one to many relationship with the Update model, which means a product can have multiple updates
+  @@unique([belongsToId, id]) // this is a unique constraint that ensures that the combination of belongsToId and id is unique
+}
+// Consider Database indexing to speed up your queries, examples of how to do this can be found in the Prisma documentation
+
+// This is a model that is used to track the updates of a product, which is a table that is used to track the updates of a product
+model Update { // models are used to define the structure of the database tables
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  updateAt  DateTime @updatedAt
+
+  title   String
+  content String
+  status  UPDATE_STATUS @default(IN_PROGRESS)
+  version String? //be default all fields are required except you put a question mark on it
+  asset   String?
+
+  productId   String
+  product     Product       @relation(fields: [productId], references: [id])
+  UpdatePoint UpdatePoint[] // this is a one to many relationship with the UpdatePoint model, which means an update can have multiple update points
+}
+
+model UpdatePoint { // this is a model that is used to track the progress of an update, which is a table that is used to track the progress of an update
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  updateAt  DateTime
+
+  name        String @db.VarChar(255)
+  description String
+
+  updateId String
+  update   Update @relation(fields: [updateId], references: [id]) //this is a one to one relationship with the Update model which means an update point can only belong to one update
+}
